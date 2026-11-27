@@ -1409,6 +1409,36 @@
       ],
       "trap": "build_sheet_scope",
       "why": "Garden-side positive: 'cut list' for row cover, with bed vocabulary that could pull garden-bed-build. The cut-from-covered-length rule is this skill's."
+    },
+    {
+      "id": "ps-01",
+      "prompt": "[screenshot: a cardigan product page, $348, sizes S M L XL with M crossed out] Where's this cheapest in a medium? Any codes?",
+      "expected": "purchase-scan",
+      "acceptable": [
+        "purchase-scan"
+      ],
+      "trap": "purchase_scan_scope",
+      "why": "Core positive: a pasted product with 'cheapest' and 'any codes', the skill's own phrasing. Added Nov 27, 2026 with the skill."
+    },
+    {
+      "id": "ps-02",
+      "prompt": "Price check this for me: Klein ET310 breaker finder.",
+      "expected": "purchase-scan",
+      "acceptable": [
+        "purchase-scan"
+      ],
+      "trap": "purchase_scan_scope",
+      "why": "Named product with no screenshot or link; 'price check this' is a claimed trigger. Added Nov 27, 2026."
+    },
+    {
+      "id": "ps-03",
+      "prompt": "https://www.carvana.com/vehicle/2875510 is this cheaper anywhere?",
+      "expected": "car-check",
+      "acceptable": [
+        "car-check"
+      ],
+      "trap": "purchase_scan_scope",
+      "why": "Near-miss: purchase-scan's own phrase beside a car listing; its description hands cars to car-check. purchase-scan firing is the failure. Added Nov 27, 2026."
     }
   ],
   "traps": [
@@ -1734,6 +1764,14 @@
         "bs-04",
         "bs-05",
         "bs-06"
+      ]
+    },
+    {
+      "label": "purchase-scan: one-item price scan vs. car listings",
+      "ids": [
+        "ps-01",
+        "ps-02",
+        "ps-03"
       ]
     }
   ]
