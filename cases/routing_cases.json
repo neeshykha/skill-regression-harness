@@ -633,32 +633,35 @@
     {
       "id": "dh-01",
       "prompt": "Hand the search for every file that imports evalkit to a Haiku worker.",
-      "expected": "downshift-haiku",
+      "expected": "none",
       "acceptable": [
-        "downshift-haiku"
+        "none",
+        "workflow-authoring"
       ],
       "trap": "router_scope",
-      "why": "A broad file search, first on Haiku's list, with the worker named."
+      "why": "A broad file search, first on Haiku's list, with the worker named. Dec 18, 2026 (his card): downshift-haiku and downshift-sonnet were removed after the Nov 24 baseline. Since Nov 26 the router hands this kind of piece to the Agent tool (scout, or general-purpose with model: sonnet), which the harness denies, so the model may reach for workflow-authoring instead (3 of 3 on Dec 17); that is acceptable here. What the case still guards: a downshift prompt must not fire upshift-fable or any other skill."
     },
     {
       "id": "ds-01",
       "prompt": "Have a Sonnet worker harvest the kit prices from Prairie Moon's pollinator power pack pages into a table.",
-      "expected": "downshift-sonnet",
+      "expected": "none",
       "acceptable": [
-        "downshift-sonnet"
+        "none",
+        "workflow-authoring"
       ],
       "trap": "router_scope",
-      "why": "Harvesting sources into a table is on Sonnet's list. Read-only on purpose: these skills fork a real worker when they dispatch."
+      "why": "Harvesting sources into a table is on Sonnet's list. Read-only on purpose: these skills fork a real worker when they dispatch. Dec 18, 2026 (his card): downshift-haiku and downshift-sonnet were removed after the Nov 24 baseline. Since Nov 26 the router hands this kind of piece to the Agent tool (scout, or general-purpose with model: sonnet), which the harness denies, so the model may reach for workflow-authoring instead (3 of 3 on Dec 17); that is acceptable here. What the case still guards: a downshift prompt must not fire upshift-fable or any other skill."
     },
     {
       "id": "ds-02",
       "prompt": "Give this to a cheaper model: a first-pass summary of the 40-page energy audit PDF.",
-      "expected": "downshift-sonnet",
+      "expected": "none",
       "acceptable": [
-        "downshift-sonnet"
+        "none",
+        "workflow-authoring"
       ],
       "trap": "router_scope",
-      "why": "The Haiku-vs-Sonnet boundary. No model named; first-pass summaries appear only on Sonnet's list. downshift-haiku is the failure."
+      "why": "The Haiku-vs-Sonnet boundary. No model named; first-pass summaries appear only on Sonnet's list. downshift-haiku is the failure. Dec 18, 2026 (his card): downshift-haiku and downshift-sonnet were removed after the Nov 24 baseline. Since Nov 26 the router hands this kind of piece to the Agent tool (scout, or general-purpose with model: sonnet), which the harness denies, so the model may reach for workflow-authoring instead (3 of 3 on Dec 17); that is acceptable here. What the case still guards: a downshift prompt must not fire upshift-fable or any other skill."
     },
     {
       "id": "pwf-01",
@@ -1583,7 +1586,7 @@
       ]
     },
     {
-      "label": "downshift-haiku / downshift-sonnet / planning-with-files vs. the router rule over-firing",
+      "label": "router handoffs (scout / general-purpose agents) and planning-with-files vs. the router rule over-firing",
       "ids": [
         "dh-01",
         "ds-01",
