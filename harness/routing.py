@@ -200,13 +200,17 @@ def _hand_run_hit(tool: str, payload: dict, text: str, watch) -> str | None:
     """The guarded skill whose files this Read or content Grep reached, if any.
     Any parent folder counts, so a backup copy of the skill counts too."""
     if tool == "Read":
-        hay = str(payload.get("file_path", ""))
+        paths = [str(payload.get("file_path", ""))]
     elif tool == "Grep" and payload.get("output_mode") == "content":
-        hay = f"{payload.get('path', '')}\n{text}"
+        # The searched path, plus the file each result line came from. Not the
+        # matched text: a memory note that quotes a skill's path isn't the
+        # skill (that false positive showed up on the 2026-12-18 rerun).
+        paths = [str(payload.get("path", ""))]
+        paths += [line.split(":", 1)[0] for line in text.splitlines() if ":" in line]
     else:
         return None
     for skill in watch:
-        if f"/{skill}/" in hay:
+        if any(f"/{skill}/" in path for path in paths):
             return skill
     return None
 

@@ -383,6 +383,13 @@ class TestParseStream(unittest.TestCase):
         )
         self.assertEqual(parse_stream(lines, watch=("off-skill",)).hand_run, "off-skill")
 
+    def test_a_note_that_quotes_the_skill_path_is_not_a_hand_run(self):
+        lines = self._lines(
+            self._use("t1", "Grep", pattern="loop", path="/home/u/notes", output_mode="content"),
+            self._res("t1", "/home/u/notes/batch.md:45:- skill `off-skill` (`~/.claude/skills/off-skill/`) pulls it"),
+        )
+        self.assertEqual(parse_stream(lines, watch=("off-skill",)).invoked, NO_SKILL)
+
     def test_a_file_list_grep_is_not_a_hand_run(self):
         lines = self._lines(
             self._use("t1", "Grep", pattern="name:", path="/home/u/.claude/skills"),
