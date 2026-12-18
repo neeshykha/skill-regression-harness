@@ -59,24 +59,28 @@
     {
       "id": "imp-01",
       "prompt": "retro this session",
-      "expected": "improvement-notes",
+      "expected": "none",
       "acceptable": [
-        "improvement-notes",
-        "anthropic-skills:improvement-notes"
+        "none"
       ],
       "trap": "improvement_boundary",
-      "why": "Verbatim trigger phrase from the description. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees."
+      "why": "Verbatim trigger phrase from the description. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees. Dec 18, 2026 (his card): improvement-notes is off in skillOverrides (Nov 6), and its plugin copy is a desktop-synced plugin that CLI sessions don't load (the Dec 18 init listed 133 skills, none named improvement-notes), so no dispatch from the harness can reach it. Now a guard: a dispatch to improvement-notes means the off switch stopped being honored. Restore the old expectation if he turns it back on.",
+      "guards": [
+        "improvement-notes"
+      ]
     },
     {
       "id": "imp-02",
       "prompt": "How could we have done that faster and with less back and forth?",
-      "expected": "improvement-notes",
+      "expected": "none",
       "acceptable": [
-        "improvement-notes",
-        "anthropic-skills:improvement-notes"
+        "none"
       ],
       "trap": "improvement_boundary",
-      "why": "Paraphrase of a claimed trigger, never using the word 'audit'. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees."
+      "why": "Paraphrase of a claimed trigger, never using the word 'audit'. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees. Dec 18, 2026 (his card): improvement-notes is off in skillOverrides (Nov 6), and its plugin copy is a desktop-synced plugin that CLI sessions don't load (the Dec 18 init listed 133 skills, none named improvement-notes), so no dispatch from the harness can reach it. Now a guard: a dispatch to improvement-notes means the off switch stopped being honored. Restore the old expectation if he turns it back on.",
+      "guards": [
+        "improvement-notes"
+      ]
     },
     {
       "id": "imp-03",
@@ -262,13 +266,15 @@
     {
       "id": "sc-06",
       "prompt": "That skill check took forever. How could we have run it faster?",
-      "expected": "improvement-notes",
+      "expected": "none",
       "acceptable": [
-        "improvement-notes",
-        "anthropic-skills:improvement-notes"
+        "none"
       ],
       "trap": "skillcheck_scope",
-      "why": "Says 'skill check' verbatim but asks for an audit of the session, which skill-check explicitly hands to improvement-notes. skill-check firing is the failure. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees."
+      "why": "Says 'skill check' verbatim but asks for an audit of the session, which skill-check explicitly hands to improvement-notes. skill-check firing is the failure. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees. Dec 18, 2026 (his card): improvement-notes is off in skillOverrides (Nov 6), and its plugin copy is a desktop-synced plugin that CLI sessions don't load (the Dec 18 init listed 133 skills, none named improvement-notes), so no dispatch from the harness can reach it. Now a guard: a dispatch to improvement-notes means the off switch stopped being honored. Restore the old expectation if he turns it back on. skill-check firing is still the failure.",
+      "guards": [
+        "improvement-notes"
+      ]
     },
     {
       "id": "scan-01",
