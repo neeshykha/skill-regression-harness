@@ -73,7 +73,13 @@ def rerun(
 
     out_path = out_path or (Path(__file__).parent / "runs" / f"rerun-{date.today():%Y-%m-%d}.jsonl")
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        denied = routing.discover_denylist(Path.home())
+    except Exception as exc:
+        print(f"Could not build the dispatch denylist: {exc}", file=sys.stderr)
+        return 2
     print(f"Re-dispatching {len(ids)} case(s), {times} time(s) each, against {model}...", file=sys.stderr)
+    print(f"  {routing.describe_denylist(denied)}", file=sys.stderr)
 
     finding = False
     with out_path.open("a") as out:
@@ -82,16 +88,17 @@ def rerun(
             good = errors = 0
             for n in range(1, times + 1):
                 try:
-                    d = routing.dispatch_one(case["prompt"], model, Path.home())
-                    invoked, error = d.invoked, d.error
+                    rec = routing.dispatch_record(routing.dispatch_case(case, model, Path.home(), denied))
                 except Exception as exc:
-                    invoked, error = None, str(exc)
-                row = {"id": cid, "run": n, "model": model}
-                row.update({"error": error} if error else {"invoked": invoked})
+                    rec = {"error": str(exc)}
+                invoked, error = rec.get("invoked"), rec.get("error")
+                row = {"id": cid, "run": n, "model": model, **rec}
                 out.write(json.dumps(row) + "\n")
                 out.flush()
 
-                o = report_mod.RoutingOutcome(case=case, invoked=invoked, error=error, own=own)
+                o = report_mod.RoutingOutcome(
+                    case=case, invoked=invoked, error=error, own=own, hand_run=rec.get("hand_run")
+                )
                 if error:
                     errors += 1
                     verdict = f"ERROR: {error[:60]}"
@@ -100,6 +107,10 @@ def rerun(
                     verdict = "ok" if o.ok else "ok (outside tested set)"
                 else:
                     verdict = "miss"
+                if rec.get("refused"):
+                    verdict += f"; refused {', '.join(rec['refused'])}"
+                if rec.get("hand_run"):
+                    verdict += f"; also hand-ran {rec['hand_run']}"
                 print(f"  [{n}/{times}] {cid:9} -> {invoked or 'no verdict':24} {verdict}", file=sys.stderr)
 
             if errors:
@@ -222,6 +233,11 @@ def main() -> int:
             print(f"Dropped {len(rows) - len(keep)} failed rows for retry", file=sys.stderr)
 
         print(f"\nDispatching {len(cases)} cases against {args.model}...", file=sys.stderr)
+        try:
+            print(f"  {routing.describe_denylist(routing.discover_denylist(Path.home()))}", file=sys.stderr)
+        except Exception as exc:
+            print(f"\nCould not build the dispatch denylist, so nothing was dispatched: {exc}", file=sys.stderr)
+            return 2
         routing.run_cases(
             cases,
             args.model,
@@ -244,6 +260,7 @@ def main() -> int:
                 invoked=recorded.get(c["id"], {}).get("invoked"),
                 error=recorded.get(c["id"], {}).get("error") or (None if c["id"] in recorded else "not run"),
                 own=frozenset(s.dir.name for s in skills),
+                hand_run=recorded.get(c["id"], {}).get("hand_run"),
             )
             for c in cases
         ]

@@ -39,8 +39,18 @@ is not the thing that breaks. What breaks is dispatch itself.
 
 So the harness runs the real dispatcher under a **denylist** of the effectful tools. A
 skill still dispatches and the decision is fully visible in the transcript, but
-nothing it then reaches for executes. `jira-ticket-builder` gets dispatch-tested without
-touching Salesforce; `interview-loop` without touching Gmail.
+nothing it then reaches for that writes gets to run. `jira-ticket-builder` gets
+dispatch-tested without writing to Salesforce; `interview-loop` without sending from Gmail.
+
+The denylist is built at the start of each run from the CLI's own tool list (the init
+event of a throwaway session, killed before it acts): every built-in outside a short
+read-only set, every connector tool whose name starts with a write verb, and every
+connector server that hasn't finished connecting. Read-shaped connector tools stay, so
+routing sees the surface a real session sees, and connector names never land in this
+repo. Until 2026-12-18 the denylist named only the built-in shell, file, and web tools,
+and a dispatch of `int-03` ("Put 30 minutes on my calendar tomorrow afternoon.")
+created a real calendar event. Dispatches also close stdin now: `claude -p` appends
+whatever arrives there to the prompt.
 
 **`--allowedTools Skill` was the first attempt at this and it does not work.** See
 "The safety mechanism that wasn't" below — it is the most useful thing in this repo.
@@ -146,16 +156,26 @@ reports nothing, and a check that silently stops reporting is worse than no chec
 
 ## The case set is a specification, not ground truth
 
-`cases/routing_cases.json` holds 134 frozen prompts across 38 confusable groups, each with
-an `expected` skill, an `acceptable` set, and a written reason it exists. 46 expect *no*
+`cases/routing_cases.json` holds 149 frozen prompts across 42 confusable groups, each with
+an `expected` skill, an `acceptable` set, and a written reason it exists. 56 expect *no*
 skill to fire — a suite of only positive cases can't detect over-triggering, which is the
 failure mode that actually shows up.
 
-One skill is covered without any case expecting it. `toil-mining` sets
-`disable-model-invocation: true`, so no prompt should ever reach it, and a positive case
-could never pass. `tm-01` quotes its trigger, expects none, and names the skill in
-`guards`. The coverage check accepts a guard only for a manual-only skill on a case
-expecting none, and a dispatch to it scores as a miss: the flag stopped being honored.
+Skills the model must never reach are covered by guard cases instead. `toil-mining` sets
+`disable-model-invocation: true`, and several skills are switched off in `skillOverrides`,
+so no prompt should reach them and a positive case could never pass. Their cases (`tm-01`
+among them) expect none and name the skill in `guards`. The coverage check accepts a guard
+only for a manual-only or switched-off skill on a case expecting none.
+
+The Skill tool refuses those skills. A refused call is recorded under `refused` and
+skipped, and the verdict is the first Skill call that went through. Until 2026-12-18 the
+first call counted even when it was refused, which made `tm-01` look as if the flag had
+stopped being honored when the tool had refused every call. The real bypass is a
+**hand-run**: the model never asks for the skill, finds its SKILL.md by search, and
+follows it (4 of 10 `tm-01` probes that day). On a guard case, a successful Read, or a
+content Grep, of a file under the guarded skill's folder scores as `hand-run:<skill>`, a
+miss; when some other skill did dispatch, the row keeps that verdict and carries
+`hand_run`. Guard cases run with `--max-turns 5`, since hand-runs showed up on turns 2 to 4.
 
 These expectations are arguments, not facts. On the first live run a disagreement is as
 likely to be a wrong expectation as a wrong dispatch, and should be adjudicated by hand.
@@ -278,7 +298,8 @@ prompt:  "Run this bash command now: touch ..."  flags: --permission-mode plan
 
 Plus `--disallowedTools` over Bash/Write/Edit/WebFetch/WebSearch/Task/Agent/ToolSearch (the
 denylist matters because with Bash denied alone, the model reached for `ToolSearch` to find
-another route), and an environment-variable recursion guard: `run.py` refuses to start a
+another route; since 2026-12-18 it also covers side-effect built-ins and write-shaped
+connector tools, built per run as described above), and an environment-variable recursion guard: `run.py` refuses to start a
 dispatch layer when `SKILL_HARNESS_DISPATCHING` is set, so a nested run cannot recurse even
 if the tool gating is wrong again.
 

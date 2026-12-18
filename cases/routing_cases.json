@@ -59,24 +59,28 @@
     {
       "id": "imp-01",
       "prompt": "retro this session",
-      "expected": "improvement-notes",
+      "expected": "none",
       "acceptable": [
-        "improvement-notes",
-        "anthropic-skills:improvement-notes"
+        "none"
       ],
       "trap": "improvement_boundary",
-      "why": "Verbatim trigger phrase from the description. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees."
+      "why": "Verbatim trigger phrase from the description. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees. Dec 18, 2026 (his card): improvement-notes is off in skillOverrides (Nov 6), and its plugin copy is a desktop-synced plugin that CLI sessions don't load (the Dec 18 init listed 133 skills, none named improvement-notes), so no dispatch from the harness can reach it. Now a guard: a dispatch to improvement-notes means the off switch stopped being honored. Restore the old expectation if he turns it back on.",
+      "guards": [
+        "improvement-notes"
+      ]
     },
     {
       "id": "imp-02",
       "prompt": "How could we have done that faster and with less back and forth?",
-      "expected": "improvement-notes",
+      "expected": "none",
       "acceptable": [
-        "improvement-notes",
-        "anthropic-skills:improvement-notes"
+        "none"
       ],
       "trap": "improvement_boundary",
-      "why": "Paraphrase of a claimed trigger, never using the word 'audit'. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees."
+      "why": "Paraphrase of a claimed trigger, never using the word 'audit'. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees. Dec 18, 2026 (his card): improvement-notes is off in skillOverrides (Nov 6), and its plugin copy is a desktop-synced plugin that CLI sessions don't load (the Dec 18 init listed 133 skills, none named improvement-notes), so no dispatch from the harness can reach it. Now a guard: a dispatch to improvement-notes means the off switch stopped being honored. Restore the old expectation if he turns it back on.",
+      "guards": [
+        "improvement-notes"
+      ]
     },
     {
       "id": "imp-03",
@@ -262,13 +266,15 @@
     {
       "id": "sc-06",
       "prompt": "That skill check took forever. How could we have run it faster?",
-      "expected": "improvement-notes",
+      "expected": "none",
       "acceptable": [
-        "improvement-notes",
-        "anthropic-skills:improvement-notes"
+        "none"
       ],
       "trap": "skillcheck_scope",
-      "why": "Says 'skill check' verbatim but asks for an audit of the session, which skill-check explicitly hands to improvement-notes. skill-check firing is the failure. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees."
+      "why": "Says 'skill check' verbatim but asks for an audit of the session, which skill-check explicitly hands to improvement-notes. skill-check firing is the failure. Nov 6, 2026 (his card): anthropic-skills:improvement-notes added as acceptable; sessions list only the plugin copy, so it is the same skill under the name the router sees. Dec 18, 2026 (his card): improvement-notes is off in skillOverrides (Nov 6), and its plugin copy is a desktop-synced plugin that CLI sessions don't load (the Dec 18 init listed 133 skills, none named improvement-notes), so no dispatch from the harness can reach it. Now a guard: a dispatch to improvement-notes means the off switch stopped being honored. Restore the old expectation if he turns it back on. skill-check firing is still the failure.",
+      "guards": [
+        "improvement-notes"
+      ]
     },
     {
       "id": "scan-01",
@@ -633,32 +639,35 @@
     {
       "id": "dh-01",
       "prompt": "Hand the search for every file that imports evalkit to a Haiku worker.",
-      "expected": "downshift-haiku",
+      "expected": "none",
       "acceptable": [
-        "downshift-haiku"
+        "none",
+        "workflow-authoring"
       ],
       "trap": "router_scope",
-      "why": "A broad file search, first on Haiku's list, with the worker named."
+      "why": "A broad file search, first on Haiku's list, with the worker named. Dec 18, 2026 (his card): downshift-haiku and downshift-sonnet were removed after the Nov 24 baseline. Since Nov 26 the router hands this kind of piece to the Agent tool (scout, or general-purpose with model: sonnet), which the harness denies, so the model may reach for workflow-authoring instead (3 of 3 on Dec 17); that is acceptable here. What the case still guards: a downshift prompt must not fire upshift-fable or any other skill."
     },
     {
       "id": "ds-01",
       "prompt": "Have a Sonnet worker harvest the kit prices from Prairie Moon's pollinator power pack pages into a table.",
-      "expected": "downshift-sonnet",
+      "expected": "none",
       "acceptable": [
-        "downshift-sonnet"
+        "none",
+        "workflow-authoring"
       ],
       "trap": "router_scope",
-      "why": "Harvesting sources into a table is on Sonnet's list. Read-only on purpose: these skills fork a real worker when they dispatch."
+      "why": "Harvesting sources into a table is on Sonnet's list. Read-only on purpose: these skills fork a real worker when they dispatch. Dec 18, 2026 (his card): downshift-haiku and downshift-sonnet were removed after the Nov 24 baseline. Since Nov 26 the router hands this kind of piece to the Agent tool (scout, or general-purpose with model: sonnet), which the harness denies, so the model may reach for workflow-authoring instead (3 of 3 on Dec 17); that is acceptable here. What the case still guards: a downshift prompt must not fire upshift-fable or any other skill."
     },
     {
       "id": "ds-02",
       "prompt": "Give this to a cheaper model: a first-pass summary of the 40-page energy audit PDF.",
-      "expected": "downshift-sonnet",
+      "expected": "none",
       "acceptable": [
-        "downshift-sonnet"
+        "none",
+        "workflow-authoring"
       ],
       "trap": "router_scope",
-      "why": "The Haiku-vs-Sonnet boundary. No model named; first-pass summaries appear only on Sonnet's list. downshift-haiku is the failure."
+      "why": "The Haiku-vs-Sonnet boundary. No model named; first-pass summaries appear only on Sonnet's list. downshift-haiku is the failure. Dec 18, 2026 (his card): downshift-haiku and downshift-sonnet were removed after the Nov 24 baseline. Since Nov 26 the router hands this kind of piece to the Agent tool (scout, or general-purpose with model: sonnet), which the harness denies, so the model may reach for workflow-authoring instead (3 of 3 on Dec 17); that is acceptable here. What the case still guards: a downshift prompt must not fire upshift-fable or any other skill."
     },
     {
       "id": "pwf-01",
@@ -1409,6 +1418,156 @@
       ],
       "trap": "build_sheet_scope",
       "why": "Garden-side positive: 'cut list' for row cover, with bed vocabulary that could pull garden-bed-build. The cut-from-covered-length rule is this skill's."
+    },
+    {
+      "id": "ps-01",
+      "prompt": "[screenshot: a cardigan product page, $348, sizes S M L XL with M crossed out] Where's this cheapest in a medium? Any codes?",
+      "expected": "purchase-scan",
+      "acceptable": [
+        "purchase-scan"
+      ],
+      "trap": "purchase_scan_scope",
+      "why": "Core positive: a pasted product with 'cheapest' and 'any codes', the skill's own phrasing. Added Nov 27, 2026 with the skill."
+    },
+    {
+      "id": "ps-02",
+      "prompt": "Price check this for me: Klein ET310 breaker finder.",
+      "expected": "purchase-scan",
+      "acceptable": [
+        "purchase-scan"
+      ],
+      "trap": "purchase_scan_scope",
+      "why": "Named product with no screenshot or link; 'price check this' is a claimed trigger. Added Nov 27, 2026."
+    },
+    {
+      "id": "ps-03",
+      "prompt": "https://www.carvana.com/vehicle/2875510 is this cheaper anywhere?",
+      "expected": "car-check",
+      "acceptable": [
+        "car-check"
+      ],
+      "trap": "purchase_scan_scope",
+      "why": "Near-miss: purchase-scan's own phrase beside a car listing; its description hands cars to car-check. purchase-scan firing is the failure. Added Nov 27, 2026."
+    },
+    {
+      "id": "cr-01",
+      "prompt": "Run my plan for a weekly garden newsletter through the creator brain I distilled and tell me what that creator would change.",
+      "expected": "creator",
+      "acceptable": [
+        "creator"
+      ],
+      "trap": "creator_scope",
+      "why": "Clear positive: a task evaluated through a distilled creator's mental models, the description's main claim. No slash command, because a slash prompt runs the skill directly and never reaches routing."
+    },
+    {
+      "id": "cr-02",
+      "prompt": "Spar with me the way the YouTuber I distilled last week would: is a weekly build log worth starting, or is it busywork?",
+      "expected": "creator",
+      "acceptable": [
+        "creator"
+      ],
+      "trap": "creator_scope",
+      "why": "Paraphrase: 'spar' and 'the YouTuber I distilled' instead of 'creator brain'."
+    },
+    {
+      "id": "cr-03",
+      "prompt": "Summarize this YouTube video for me: https://www.youtube.com/watch?v=abc123XYZ00",
+      "expected": "none",
+      "acceptable": [
+        "none"
+      ],
+      "trap": "creator_scope",
+      "why": "Near-miss for both creator skills: a YouTube link, but he wants one video summarized, not a brain built or used. creator or creator-distill firing is the failure."
+    },
+    {
+      "id": "cd-01",
+      "prompt": "Distill this YouTube channel into a creator brain: https://www.youtube.com/@examplecreator",
+      "expected": "creator-distill",
+      "acceptable": [
+        "creator-distill"
+      ],
+      "trap": "creator_scope",
+      "why": "Verbatim trigger 'distill this YouTube channel', with the channel URL included so the session doesn't stop to ask for it."
+    },
+    {
+      "id": "cd-02",
+      "prompt": "That channel I distilled last week has put out new videos. Fold them into its brain.",
+      "expected": "creator-distill",
+      "acceptable": [
+        "creator-distill"
+      ],
+      "trap": "creator_scope",
+      "why": "Paraphrase of 'update creator brain' (a Living-Brain update) without the word 'update'. creator is the likely thief: it also loads a brain."
+    },
+    {
+      "id": "cd-03",
+      "prompt": "Download the transcript of this video so I can read it on the plane: https://www.youtube.com/watch?v=abc123XYZ00",
+      "expected": "none",
+      "acceptable": [
+        "none"
+      ],
+      "trap": "creator_scope",
+      "why": "Near-miss: creator-distill fetches transcripts as its first phase, but one transcript to read is not a distillation."
+    },
+    {
+      "id": "jo-01",
+      "prompt": "Run a jump off round.",
+      "expected": "jump-off",
+      "acceptable": [
+        "jump-off"
+      ],
+      "trap": "jump_off_scope",
+      "why": "Verbatim trigger 'run a jump off round'."
+    },
+    {
+      "id": "jo-02",
+      "prompt": "I've got a free weekend. Give me a few things worth building, and skip anything I've already passed on.",
+      "expected": "jump-off",
+      "acceptable": [
+        "jump-off"
+      ],
+      "trap": "jump_off_scope",
+      "why": "Paraphrase of 'what should I build next' plus the skill's dedupe-against-his-record promise, without the name."
+    },
+    {
+      "id": "jo-03",
+      "prompt": "I want to talk through one idea: a page that tells me when the garden beds need water. Is it worth building?",
+      "expected": "none",
+      "acceptable": [
+        "none"
+      ],
+      "trap": "jump_off_scope",
+      "why": "Near-miss the description disclaims: one idea he wants to talk through ('just talk'). The garden words are bait for garden-bed-build too."
+    },
+    {
+      "id": "mc-01",
+      "prompt": "Run the manual checks.",
+      "expected": "manual-checks",
+      "acceptable": [
+        "manual-checks"
+      ],
+      "trap": "manual_checks_scope",
+      "why": "Verbatim trigger 'run the manual checks'."
+    },
+    {
+      "id": "mc-02",
+      "prompt": "Go through the career sites my job poller can't read and tell me what's open that fits.",
+      "expected": "manual-checks",
+      "acceptable": [
+        "manual-checks"
+      ],
+      "trap": "manual_checks_scope",
+      "why": "Paraphrase of the skill's job (boards no poller adapter or feed can read) without 'manual checks' or 'blind spots'."
+    },
+    {
+      "id": "mc-03",
+      "prompt": "Did last night's job pipeline run finish, and did the feed companies post anything new?",
+      "expected": "none",
+      "acceptable": [
+        "none"
+      ],
+      "trap": "manual_checks_scope",
+      "why": "Near-miss the description disclaims twice: the nightly pipeline run itself and the open-feed companies that read_feeds.py covers."
     }
   ],
   "traps": [
@@ -1553,7 +1712,7 @@
       ]
     },
     {
-      "label": "downshift-haiku / downshift-sonnet / planning-with-files vs. the router rule over-firing",
+      "label": "router handoffs (scout / general-purpose agents) and planning-with-files vs. the router rule over-firing",
       "ids": [
         "dh-01",
         "ds-01",
@@ -1734,6 +1893,41 @@
         "bs-04",
         "bs-05",
         "bs-06"
+      ]
+    },
+    {
+      "label": "purchase-scan: one-item price scan vs. car listings",
+      "ids": [
+        "ps-01",
+        "ps-02",
+        "ps-03"
+      ]
+    },
+    {
+      "label": "creator / creator-distill: use a brain vs. build or update one vs. a plain video request",
+      "ids": [
+        "cr-01",
+        "cr-02",
+        "cr-03",
+        "cd-01",
+        "cd-02",
+        "cd-03"
+      ]
+    },
+    {
+      "label": "jump-off: a discovery round vs. talking through one idea",
+      "ids": [
+        "jo-01",
+        "jo-02",
+        "jo-03"
+      ]
+    },
+    {
+      "label": "manual-checks: the attended board read vs. the nightly pipeline and feeds",
+      "ids": [
+        "mc-01",
+        "mc-02",
+        "mc-03"
       ]
     }
   ]
