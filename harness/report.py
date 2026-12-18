@@ -7,7 +7,7 @@ import html
 from dataclasses import dataclass
 
 from ._evalkit import TrapGroup, audit_traps, confusion_matrix
-from .routing import NO_SKILL
+from .routing import HAND_RUN_PREFIX, NO_SKILL
 
 _CSS = """
 :root{--bg:#fbfbfa;--fg:#1c1b19;--muted:#6b6862;--line:#e2ded7;--card:#fff;
@@ -57,6 +57,9 @@ class RoutingOutcome:
     # Names of the skills this suite actually tests. Anything else the dispatcher
     # reaches is a third outcome, not a failure of a tested skill.
     own: frozenset = frozenset()
+    # Set when a skill dispatched but the model also read a guarded skill's
+    # files. When nothing dispatched, the hand-run is the verdict itself.
+    hand_run: str | None = None
 
     @property
     def strict_ok(self) -> bool:
@@ -78,7 +81,13 @@ class RoutingOutcome:
         correct behaviour, and not something model-baseline did wrong. Scoring
         that as a miss would blame his skills for a decision made elsewhere.
         """
-        return bool(self.invoked) and self.invoked != NO_SKILL and self.invoked not in self.own and not self.ok
+        return (
+            bool(self.invoked)
+            and self.invoked != NO_SKILL
+            and not self.invoked.startswith(HAND_RUN_PREFIX)
+            and self.invoked not in self.own
+            and not self.ok
+        )
 
 
 def _e(x) -> str:
@@ -130,6 +139,8 @@ def _routing_tables(outcomes: list[RoutingOutcome], traps: list[dict]) -> str:
         else:
             status = '<span class="pill fail">fail</span>'
             got = f"<code>{_e(o.invoked)}</code>"
+        if o.hand_run and not o.error:
+            got += f' <span class="pill fail">also hand-ran {_e(o.hand_run)}</span>'
         cls = "" if (o.error is None and (o.ok or o.foreign)) else ' class="miss"'
         case_rows.append(
             f"<tr{cls}><td>{status}</td><td><code>{_e(o.case['id'])}</code></td>"

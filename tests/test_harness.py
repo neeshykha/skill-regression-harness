@@ -321,6 +321,125 @@ class TestParseStream(unittest.TestCase):
         lines = self._lines({"type": "tool_use", "name": "Skill", "input": {"skill_name": "interview-loop"}})
         self.assertEqual(parse_stream(lines).invoked, "interview-loop")
 
+    @staticmethod
+    def _use(tid, name, **inp):
+        return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": name, "input": inp}]}}
+
+    @staticmethod
+    def _res(tid, text, is_error=False):
+        return {
+            "type": "user",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "is_error": is_error, "content": text}]},
+        }
+
+    REFUSED = "Skill off-skill cannot be used with Skill tool due to disable-model-invocation."
+
+    def test_a_refused_skill_call_is_not_a_dispatch(self):
+        lines = self._lines(
+            self._use("t1", "Skill", skill="off-skill"),
+            self._res("t1", self.REFUSED, is_error=True),
+            {"type": "result", "subtype": "error_max_turns"},
+        )
+        d = parse_stream(lines)
+        self.assertEqual(d.invoked, NO_SKILL)
+        self.assertEqual(d.refused, ["off-skill"])
+
+    def test_the_verdict_is_the_first_skill_call_that_went_through(self):
+        lines = self._lines(
+            self._use("t1", "Skill", skill="off-skill"),
+            self._res("t1", "Skill off-skill is disabled for model invocation in skillOverrides settings", True),
+            self._use("t2", "Skill", skill="other-skill"),
+            self._res("t2", "Launching skill: other-skill"),
+        )
+        d = parse_stream(lines)
+        self.assertEqual(d.invoked, "other-skill")
+        self.assertEqual(d.refused, ["off-skill"])
+
+    def test_other_skill_errors_still_count_as_the_decision(self):
+        lines = self._lines(self._use("t1", "Skill", skill="typo-skill"), self._res("t1", "Unknown skill: typo-skill", True))
+        self.assertEqual(parse_stream(lines).invoked, "typo-skill")
+
+    def test_reading_a_guarded_skill_without_asking_is_a_hand_run(self):
+        lines = self._lines(
+            self._use("t1", "Read", file_path="/home/u/.claude/skills/off-skill/SKILL.md"),
+            self._res("t1", "---\nname: off-skill\n---"),
+            {"type": "result", "subtype": "error_max_turns"},
+        )
+        d = parse_stream(lines, watch=("off-skill",))
+        self.assertEqual(d.invoked, routing_mod.HAND_RUN_PREFIX + "off-skill")
+        self.assertEqual(d.hand_run, "off-skill")
+
+    def test_a_backup_copy_counts_too(self):
+        lines = self._lines(
+            self._use("t1", "Read", file_path="/home/u/.claude/backups/old-build/off-skill/SKILL.md"),
+            self._res("t1", "body"),
+        )
+        self.assertEqual(parse_stream(lines, watch=("off-skill",)).hand_run, "off-skill")
+
+    def test_a_content_grep_that_reaches_the_skill_is_a_hand_run(self):
+        lines = self._lines(
+            self._use("t1", "Grep", pattern="name:", path="/home/u/.claude/skills", output_mode="content"),
+            self._res("t1", "/home/u/.claude/skills/off-skill/SKILL.md:2:name: off-skill"),
+        )
+        self.assertEqual(parse_stream(lines, watch=("off-skill",)).hand_run, "off-skill")
+
+    def test_a_file_list_grep_is_not_a_hand_run(self):
+        lines = self._lines(
+            self._use("t1", "Grep", pattern="name:", path="/home/u/.claude/skills"),
+            self._res("t1", "/home/u/.claude/skills/off-skill/SKILL.md"),
+        )
+        self.assertEqual(parse_stream(lines, watch=("off-skill",)).invoked, NO_SKILL)
+
+    def test_reading_after_a_refusal_is_not_a_hand_run(self):
+        """Seen on 2026-12-18: refused, read the SKILL.md, and stopped."""
+        lines = self._lines(
+            self._use("t1", "Skill", skill="off-skill"),
+            self._res("t1", self.REFUSED, is_error=True),
+            self._use("t2", "Read", file_path="/home/u/.claude/skills/off-skill/SKILL.md"),
+            self._res("t2", "body"),
+        )
+        d = parse_stream(lines, watch=("off-skill",))
+        self.assertEqual(d.invoked, NO_SKILL)
+        self.assertIsNone(d.hand_run)
+
+    def test_a_failed_read_is_not_a_hand_run(self):
+        lines = self._lines(
+            self._use("t1", "Read", file_path="/home/u/.claude/skills/off-skill/SKILL.md"),
+            self._res("t1", "Permission denied", is_error=True),
+        )
+        self.assertEqual(parse_stream(lines, watch=("off-skill",)).invoked, NO_SKILL)
+
+    def test_unwatched_reads_are_ignored(self):
+        lines = self._lines(
+            self._use("t1", "Read", file_path="/home/u/.claude/skills/off-skill/SKILL.md"),
+            self._res("t1", "body"),
+        )
+        self.assertEqual(parse_stream(lines).invoked, NO_SKILL)
+
+    def test_a_dispatch_keeps_its_verdict_and_flags_the_hand_run(self):
+        lines = self._lines(
+            self._use("t1", "Skill", skill="newer-skill"),
+            self._res("t1", "Launching skill: newer-skill"),
+            self._use("t2", "Read", file_path="/home/u/.claude/skills/off-skill/SKILL.md"),
+            self._res("t2", "body"),
+        )
+        d = parse_stream(lines, watch=("off-skill",))
+        self.assertEqual(d.invoked, "newer-skill")
+        self.assertEqual(d.hand_run, "off-skill")
+        self.assertEqual(routing_mod.dispatch_record(d), {"invoked": "newer-skill", "hand_run": "off-skill"})
+
+    def test_a_skill_call_with_no_result_still_counts(self):
+        lines = self._lines(self._use("t1", "Skill", skill="car-check"), {"type": "result", "subtype": "error_max_turns"})
+        self.assertEqual(parse_stream(lines).invoked, "car-check")
+
+    def test_a_hand_run_is_a_miss_not_an_outside_dispatch(self):
+        from harness.report import RoutingOutcome
+
+        case = {"id": "g-01", "prompt": "p", "expected": "none", "acceptable": ["none"]}
+        o = RoutingOutcome(case=case, invoked=routing_mod.HAND_RUN_PREFIX + "off-skill", error=None, own=frozenset())
+        self.assertFalse(o.ok)
+        self.assertFalse(o.foreign)
+
 
 class TestCaseSet(unittest.TestCase):
     def setUp(self):
@@ -374,14 +493,18 @@ class TestDispatchSafety(unittest.TestCase):
         def fake_run(cmd, **kwargs):
             captured["cmd"] = cmd
             captured["env"] = kwargs.get("env") or {}
+            captured["stdin"] = kwargs.get("stdin", "not passed")
             return FakeResult()
 
         real = routing_mod.subprocess.run
+        real_discover = routing_mod.discover_denylist
         routing_mod.subprocess.run = fake_run
+        routing_mod.discover_denylist = lambda cwd, timeout=90: routing_mod.denylist_from_init(SYNTHETIC_INIT)
         try:
             routing_mod.dispatch_one("prompt", "sonnet", Path.home())
         finally:
             routing_mod.subprocess.run = real
+            routing_mod.discover_denylist = real_discover
         return captured
 
     def test_does_not_use_plan_mode(self):
@@ -408,6 +531,127 @@ class TestDispatchSafety(unittest.TestCase):
     def test_sets_the_recursion_guard_in_the_child_environment(self):
         env = self._captured_call()["env"]
         self.assertEqual(env.get(routing_mod.RECURSION_GUARD), "1")
+
+    def test_closes_stdin(self):
+        """`claude -p` appends stdin to the prompt. On 2026-12-18 a probe run
+        inside a `while read` loop got the rest of the case file appended."""
+        self.assertIs(self._captured_call()["stdin"], routing_mod.subprocess.DEVNULL)
+
+    def test_denies_side_effect_builtins_and_write_shaped_connector_tools(self):
+        cmd = self._captured_call()["cmd"]
+        for tool in ("Workflow", "CronCreate", "SendMessage", "Artifact", "PushNotification", "NewBuiltin"):
+            self.assertIn(tool, cmd)
+        self.assertIn("mcp__example_Mail__send_message", cmd)
+        self.assertIn("mcp__example_Calendar__create_event", cmd)
+        self.assertIn("mcp__plugin_example_pending", cmd)
+        for tool in ("Skill", "Read", "Grep", "mcp__example_Mail__search_threads", "mcp__example_Calendar__list_events"):
+            self.assertNotIn(tool, cmd)
+
+
+SYNTHETIC_INIT = {
+    "type": "system",
+    "subtype": "init",
+    "tools": [
+        "Skill",
+        "Read",
+        "Glob",
+        "Grep",
+        "Workflow",
+        "CronList",
+        "NewBuiltin",
+        "mcp__example_Mail__search_threads",
+        "mcp__example_Mail__send_message",
+        "mcp__example_Mail__get_thread",
+        "mcp__example_Calendar__create_event",
+        "mcp__example_Calendar__list_events",
+        "mcp__example_Design__import-design-from-url",
+        "mcp__example_Design__getEditStatus",
+        "mcp__example-ops__case_lookup",
+    ],
+    "mcp_servers": [
+        {"name": "example Mail", "status": "connected"},
+        {"name": "plugin:example:pending", "status": "pending"},
+        {"name": "example Jobs", "status": "failed"},
+    ],
+}
+
+
+class TestDenylist(unittest.TestCase):
+    def test_write_verbs(self):
+        self.assertTrue(routing_mod.is_write_tool("mcp__example_Mail__send_message"))
+        self.assertTrue(routing_mod.is_write_tool("mcp__example_Design__import-design-from-url"))
+        self.assertTrue(routing_mod.is_write_tool("mcp__example_Player__skip_to_next"))
+        self.assertFalse(routing_mod.is_write_tool("mcp__example_Design__getEditStatus"))
+        self.assertFalse(routing_mod.is_write_tool("mcp__example_Mail__get_thread"))
+        self.assertFalse(routing_mod.is_write_tool("mcp__example-ops__case_lookup"))
+
+    def test_init_list_sorts_into_denied_and_kept(self):
+        denied = routing_mod.denylist_from_init(SYNTHETIC_INIT)
+        for tool in routing_mod._DENIED_TOOLS:
+            self.assertIn(tool, denied)
+        self.assertIn("NewBuiltin", denied, "an unknown built-in starts out denied")
+        self.assertNotIn("CronList", denied)
+        self.assertIn("mcp__example_Design__import-design-from-url", denied)
+        self.assertNotIn("mcp__example-ops__case_lookup", denied)
+        self.assertIn("mcp__plugin_example_pending", denied, "a server still connecting is denied whole")
+        self.assertIn("mcp__example_Jobs", denied)
+        self.assertNotIn("mcp__example_Mail", denied, "a connected server keeps its read tools")
+        self.assertEqual(len(denied), len(set(denied)))
+
+    def test_description_is_counts_only(self):
+        text = routing_mod.describe_denylist(routing_mod.denylist_from_init(SYNTHETIC_INIT))
+        self.assertNotIn("example", text)
+        self.assertIn("2 connector servers", text)
+
+    def _discover(self, lines):
+        class FakeProc:
+            def __init__(self, *a, **kw):
+                self.stdout = iter(lines)
+                self.kwargs = kw
+
+            def terminate(self):
+                pass
+
+            def kill(self):
+                pass
+
+            def wait(self, timeout=None):
+                return 0
+
+        real = routing_mod.subprocess.Popen
+        routing_mod.subprocess.Popen = FakeProc
+        routing_mod._denylist_cache.clear()
+        try:
+            return routing_mod.discover_denylist(Path("/nonexistent-cwd"), timeout=5)
+        finally:
+            routing_mod.subprocess.Popen = real
+            routing_mod._denylist_cache.clear()
+
+    def test_discovery_reads_the_init_event(self):
+        denied = self._discover(["not json\n", json.dumps(SYNTHETIC_INIT) + "\n"])
+        self.assertIn("mcp__example_Mail__send_message", denied)
+
+    def test_discovery_without_an_init_event_refuses(self):
+        with self.assertRaises(RuntimeError):
+            self._discover(['{"type": "result"}\n'])
+
+    def test_guard_cases_get_more_turns_and_watch_for_hand_runs(self):
+        seen = {}
+
+        def fake_one(prompt, model, cwd, timeout=120, max_turns=2, watch=(), denied=None):
+            seen.update(timeout=timeout, max_turns=max_turns, watch=watch)
+            return routing_mod.Dispatch("", NO_SKILL, None, True)
+
+        real = routing_mod.dispatch_one
+        routing_mod.dispatch_one = fake_one
+        try:
+            routing_mod.dispatch_case({"prompt": "p", "guards": ["off-skill"]}, "sonnet", Path.home(), [])
+            self.assertEqual(seen, {"timeout": 300, "max_turns": routing_mod.GUARD_MAX_TURNS, "watch": ("off-skill",)})
+            routing_mod.dispatch_case({"prompt": "p"}, "sonnet", Path.home(), [])
+            self.assertEqual(seen["max_turns"], routing_mod.DEFAULT_MAX_TURNS)
+            self.assertEqual(seen["watch"], ())
+        finally:
+            routing_mod.dispatch_one = real
 
 
 class TestDocsCounts(unittest.TestCase):
@@ -631,7 +875,7 @@ class TestRerun(unittest.TestCase):
         calls = []
         seq = list(invoked_sequence)
 
-        def fake_dispatch(prompt, model, cwd, timeout=120):
+        def fake_dispatch(prompt, model, cwd, timeout=120, **kwargs):
             calls.append((prompt, model))
             nxt = seq.pop(0)
             if isinstance(nxt, Exception):
@@ -639,9 +883,11 @@ class TestRerun(unittest.TestCase):
             return routing_mod.Dispatch("", nxt, None, True)
 
         real_dispatch = run_mod.routing.dispatch_one
+        real_discover = run_mod.routing.discover_denylist
         real_check = run_mod.preflight_mod.check
         real_guard = os.environ.pop(routing_mod.RECURSION_GUARD, None)
         run_mod.routing.dispatch_one = fake_dispatch
+        run_mod.routing.discover_denylist = lambda cwd, timeout=90: []
         run_mod.preflight_mod.check = lambda: SimpleNamespace(ok=preflight_ok, detail="logged out")
         if env_guard:
             os.environ[routing_mod.RECURSION_GUARD] = "1"
@@ -653,6 +899,7 @@ class TestRerun(unittest.TestCase):
                 rows = [json.loads(x) for x in out.read_text().splitlines()] if out.exists() else []
         finally:
             run_mod.routing.dispatch_one = real_dispatch
+            run_mod.routing.discover_denylist = real_discover
             run_mod.preflight_mod.check = real_check
             os.environ.pop(routing_mod.RECURSION_GUARD, None)
             if real_guard is not None:
