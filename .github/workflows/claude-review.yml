@@ -1,8 +1,10 @@
 name: Claude PR review
 
 # Reviews each pull request with Claude and posts the findings on the PR.
-# Needs one repository secret, ANTHROPIC_API_KEY. Without it the job logs a
-# notice and exits green, so forks and a repo without the key never fail red.
+# Runs on a Claude plan (Pro or Max). Needs one repository secret,
+# CLAUDE_CODE_OAUTH_TOKEN, made with `claude setup-token`. Without it
+# the job logs a notice and exits green, so forks and a repo without the token
+# never fail red.
 # To turn it off: delete the secret, or disable this workflow in the Actions tab.
 
 on:
@@ -25,13 +27,13 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - name: Check for the API key
+      - name: Check for the Claude token
         id: key
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "::notice title=Claude review skipped::ANTHROPIC_API_KEY isn't available to this run (not added to the repo yet, or the PR comes from a fork). Skipping the review."
+          if [ -z "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            echo "::notice title=Claude review skipped::CLAUDE_CODE_OAUTH_TOKEN isn't available to this run (not added to the repo yet, or the PR comes from a fork). Skipping the review."
             echo "present=false" >> "$GITHUB_OUTPUT"
           else
             echo "present=true" >> "$GITHUB_OUTPUT"
@@ -47,7 +49,7 @@ jobs:
         if: steps.key.outputs.present == 'true'
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # The job's own token, scoped to the two permissions above. No GitHub
           # App install and no id-token permission needed.
           github_token: ${{ secrets.GITHUB_TOKEN }}

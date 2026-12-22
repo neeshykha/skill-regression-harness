@@ -173,9 +173,17 @@ run the harness, the tests, or anything else from the PR, and the job's token ca
 read contents and write to pull requests. It runs on Sonnet 5.5; change `--model` in the
 workflow to switch.
 
-**Setup:** add one repository secret, `ANTHROPIC_API_KEY` (Settings → Secrets and
-variables → Actions). Without it the job logs "Claude review skipped" and exits green.
-PRs from forks get the same skip, because GitHub doesn't pass secrets to them.
+**Setup:** it runs on a Claude plan (Pro or Max) and needs one repository secret,
+`CLAUDE_CODE_OAUTH_TOKEN`:
+
+1. On your own machine, run `claude setup-token` and sign in with the account that has
+   the plan. It prints a long-lived token.
+2. On GitHub, open the repo's Settings → Secrets and variables → Actions → New repository
+   secret. Name it `CLAUDE_CODE_OAUTH_TOKEN`, paste the token as the value, and save.
+
+Reviews draw on that plan's usage. If the token stops working, run `claude setup-token`
+again and replace the secret. Without the secret the job logs "Claude review skipped" and
+exits green. PRs from forks get the same skip, because GitHub doesn't pass secrets to them.
 
 **Turning it off:** delete the secret, or disable the "Claude PR review" workflow in the
 Actions tab. Draft PRs are skipped until they're marked ready.
