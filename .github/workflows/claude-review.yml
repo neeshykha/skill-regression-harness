@@ -1,0 +1,134 @@
+name: Claude PR review
+
+# Reviews each pull request with Claude and posts the findings on the PR.
+# Needs one repository secret, ANTHROPIC_API_KEY. Without it the job logs a
+# notice and exits green, so forks and a repo without the key never fail red.
+# To turn it off: delete the secret, or disable this workflow in the Actions tab.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# A new push to the same PR cancels the review still running on the old head.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check for the API key
+        id: key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::notice title=Claude review skipped::ANTHROPIC_API_KEY isn't available to this run (not added to the repo yet, or the PR comes from a fork). Skipping the review."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the PR
+        if: steps.key.outputs.present == 'true'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Review with Claude
+        if: steps.key.outputs.present == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # The job's own token, scoped to the two permissions above. No GitHub
+          # App install and no id-token permission needed.
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          # Strict tool list: read the checkout, read the PR, post comments.
+          # Nothing from the PR gets executed.
+          claude_args: |
+            --model claude-sonnet-5-5
+            --permission-mode default
+            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr comment:*)"
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You're reviewing a pull request to skill-regression-harness. The PR
+            branch is checked out in the working directory. Start with
+            `gh pr view` and `gh pr diff`, then read README.md and whatever
+            files the diff touches.
+
+            What this repo is: a regression suite that checks Claude Code
+            skills still dispatch on the prompts they're meant to catch, and
+            stay quiet on the ones they aren't. The skills themselves live
+            outside the repo. What's in it is the specification
+            (cases/routing_cases.json, cases/skill_baseline.json,
+            cases/runtime_paths.json), the harness that runs and scores
+            dispatches (harness/, run.py), and its tests (tests/test_harness.py).
+
+            Review for these, in this order, and skip the rest:
+
+            1. Changes that could break dispatch testing or make a run report
+               green while measuring nothing.
+               - Case edits in cases/routing_cases.json: a changed `prompt`,
+                 `expected`, or `acceptable` on an existing case needs a dated
+                 reason in its `why`. The README's rule is that editing a case
+                 after watching it fail is how the suite stops measuring
+                 anything. Widening `acceptable` makes a case easier to pass;
+                 call it out unless the `why` argues for it.
+               - Every case needs `id`, `prompt`, `expected`, `acceptable`,
+                 `trap`, and `why`; `expected` must be in `acceptable`; ids must
+                 be unique; every case id must sit in exactly one `traps` group.
+               - `guards` belongs only on a case whose `expected` is "none",
+                 and only names a skill that's manual-only or switched off.
+               - Harness code: envelope errors are read from `is_error` and
+                 `terminal_reason`, never from `subtype` or the exit code. The
+                 dispatch denylist (`--disallowedTools`) must not get looser,
+                 and `--allowedTools` or `--permission-mode plan` must not come
+                 back as the safety control (the README explains why both
+                 failed). The SKILL_HARNESS_DISPATCHING recursion guard and the
+                 closed stdin on dispatches stay. Exit codes stay 0 (nothing to
+                 act on), 1 (findings), 2 (couldn't run).
+               - A behavior change in harness/ or run.py without a matching
+                 test in tests/test_harness.py.
+
+            2. Missing test cases for a new skill. A skill that shows up in
+               this PR (a new key in cases/skill_baseline.json, a new
+               `expected` value, a new name in runtime_paths.json or the
+               README) needs at least one case that expects it, or, if it's
+               manual-only or switched off, a guard case expecting "none".
+               When a new skill's description quotes trigger phrases, say which
+               ones no case exercises.
+
+            3. README counts. The README states how many frozen prompts, how
+               many confusable groups, and how many cases expect no skill to
+               fire. If the PR changes cases or traps, count them in
+               routing_cases.json (Grep with a count is fine) and flag a
+               README number that no longer matches.
+
+            4. Plain correctness: bugs, wrong logic, broken JSON, a regex that
+               misses the case it was written for.
+
+            5. This repo is public and the case prompts are written from real
+               life. Flag anything in the diff that looks private: an email
+               address, a phone number, a token or key, a long numeric id, a
+               hostname, a support case number, or a real company or person
+               named in a prompt.
+
+            How to report:
+            - Inline comments (mcp__github_inline_comment__create_inline_comment
+              with confirmed: true) for anything tied to a line.
+            - Then one top-level comment with `gh pr comment`: a short list of
+              what you found, most serious first. If you found nothing in the
+              five areas above, post one line saying so.
+            - Don't comment on style, formatting, or wording unless it changes
+              behavior. No praise.
+            - Don't run the harness or tests, and don't push anything.
