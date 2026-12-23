@@ -154,6 +154,40 @@ If it isn't installed, `harness/_evalkit.py` falls back to a sibling checkout at
 because this is meant to run unattended: a scheduled check that dies on an import error
 reports nothing, and a check that silently stops reporting is worse than no check.
 
+## PR review
+
+Every pull request gets a review from Claude, run by `.github/workflows/claude-review.yml`
+on [claude-code-action](https://github.com/anthropics/claude-code-action). The prompt is
+scoped to what can break here:
+
+- A case edit that makes a case easier to pass, or changes it with no dated reason in its `why`.
+- Harness changes that could report green while measuring nothing: reading `subtype`
+  instead of `is_error`, a looser dispatch denylist, a behavior change with no test.
+- A new skill with no case that expects it.
+- README counts that no longer match `routing_cases.json`.
+- Anything in a case prompt that shouldn't be public, since the prompts come from real use.
+- Plain bugs.
+
+It reads the checkout and the PR, then posts inline comments and one summary. It doesn't
+run the harness, the tests, or anything else from the PR, and the job's token can only
+read contents and write to pull requests. It runs on Sonnet 5.5; change `--model` in the
+workflow to switch.
+
+**Setup:** it runs on a Claude plan (Pro or Max) and needs one repository secret,
+`CLAUDE_CODE_OAUTH_TOKEN`:
+
+1. On your own machine, run `claude setup-token` and sign in with the account that has
+   the plan. It prints a long-lived token.
+2. On GitHub, open the repo's Settings → Secrets and variables → Actions → New repository
+   secret. Name it `CLAUDE_CODE_OAUTH_TOKEN`, paste the token as the value, and save.
+
+Reviews draw on that plan's usage. If the token stops working, run `claude setup-token`
+again and replace the secret. Without the secret the job logs "Claude review skipped" and
+exits green. PRs from forks get the same skip, because GitHub doesn't pass secrets to them.
+
+**Turning it off:** delete the secret, or disable the "Claude PR review" workflow in the
+Actions tab. Draft PRs are skipped until they're marked ready.
+
 ## The case set is a specification, not ground truth
 
 `cases/routing_cases.json` holds 149 frozen prompts across 42 confusable groups, each with
